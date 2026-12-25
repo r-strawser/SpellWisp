@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: SpellWisp
+## Notes: A wisp that flies to the slot of each spell you cast on the gamepad crossbar.
+## Author: r-strawser
+## X-License: MIT
+## IconTexture: Interface\AddOns\SpellWisp\media\icon
+## Version: 0.1.0
+## SavedVariables: SpellWispDB
+## OptionalDeps: PaddlePages
+
+SpellWisp.lua
