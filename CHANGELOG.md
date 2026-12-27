@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed: spells with a cast time were animated as channels.
+- Fixed: an interrupted cast now shows the break, even if you press another button during the cast.
+- Fixed: mounts on the crossbar now animate.
+
 ## 0.1.0
 
 First release.

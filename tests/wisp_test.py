@@ -109,7 +109,14 @@ loader.scripts.OnEvent(loader, "PLAYER_ENTERING_WORLD")
 wisp = SpellWisp
 assert(wisp and SpellWispDB, "did not start")
 
-function event(e, ...) assert(wisp.events[e], "not registered: " .. e) wisp.scripts.OnEvent(wisp, e, "player", ...) end
+function event(e, ...)
+  assert(wisp.events[e], "not registered: " .. e)
+  if e == "UNIT_SPELLCAST_START" then -- the game adds a cast bar id after the spell id
+    local guid, id = ...
+    return wisp.scripts.OnEvent(wisp, e, "player", guid, id, "CastBar-0000")
+  end
+  wisp.scripts.OnEvent(wisp, e, "player", ...)
+end
 function sent(guid, id) event("UNIT_SPELLCAST_SENT", "target", guid, id) end
 function press(b) b.scripts.PreClick(b, "LeftButton", true) end
 function hold(side, v) local t = _G["PaddlePages" .. side .. "Trigger"] t.scripts.OnAttributeChanged(t, "held", v) end
@@ -298,12 +305,28 @@ assert(shards() >= 8 and hits() == 0, "stopped cast shatters, no hit")
 -- casting again right away clears it
 use("c4", 6) run(0.4) near(S(6), "back in action") assert(core.a == 1)
 run(1)
+-- a button pressed again during the cast must not cut the broken effect short
+use("c5", 3) run(0.1) casting = { now, now + 2 }
+event("UNIT_SPELLCAST_START", "c5", 3) run(1) use("spam", 6) run(0.1)
+event("UNIT_SPELLCAST_INTERRUPTED", "c5", 3) casting = nil run(0.2)
+assert(core.a < 0.8 and shards() >= 8, "pressed during the cast: still shows the break")
+near(S(3), "stays on the broken slot") run(1.5)
 ok("pushback, interrupted, cancelled")
 
 -- a cast-time spell made instant by a proc still hits
 use("p", 5) run(0.05) event("UNIT_SPELLCAST_SUCCEEDED", "p", 5) run(0.2)
 assert(hits() >= 1, "proc instant should hit")
 run(1)
+
+-- a mount on a crossbar button is stored as a mount, not as a spell
+local kept = actions[4]
+actions[4] = { "summonmount", 3130 }
+C_MountJournal = { GetMountInfoByID = function(id) if id == 3130 then return "Companion", 5000 end end }
+sent("mt", 5000) run(0.05) casting = { now, now + 1.5 }
+event("UNIT_SPELLCAST_START", "mt", 5000) run(0.8)
+near(native.topBar.Left.ActionButton4, "circles the mount button")
+event("UNIT_SPELLCAST_SUCCEEDED", "mt", 5000) casting = nil run(2.5)
+actions[4], C_MountJournal = kept, nil
 
 -- channel
 use("ch", 7) casting = { now, now + 3 }

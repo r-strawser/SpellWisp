@@ -227,6 +227,7 @@ local function NativeSlotSpell(btn)
 	local kind, id, sub = NativeAction(btn)
 	if kind == "spell" or (kind == "macro" and sub == "spell") then return id end
 	if kind == "item" then return ItemSpellID(id) end
+	if kind == "summonmount" and C_MountJournal then return (select(2, C_MountJournal.GetMountInfoByID(id))) end
 	if kind == "macro" and GetMacroSpell then return (GetMacroSpell(id)) end
 end
 
@@ -772,7 +773,10 @@ end
 local function Finish(success)
 	if not cast then return end
 	local big = cast.big
-	if not success then Shatter() end
+	if not success then
+		Shatter()
+		pending = nil -- a button pressed during a broken cast never went off
+	end
 	cast = nil
 	moveAt = clock + RETURN_AFTER -- linger on the slot, then go to the middle of the page in use
 	if success then
@@ -819,7 +823,7 @@ local handlers = {}
 function handlers.UNIT_SPELLCAST_SENT(_, _, guid, spellID)
 	Used(FindSlot(spellID), spellID, guid)
 end
-function handlers.UNIT_SPELLCAST_START(_, guid, spellID, channel)
+local function Begin(guid, spellID, channel)
 	if pending and not OtherCast(pending.guid, guid) then
 		local p = pending
 		pending, cast, color = nil, nil, p.color
@@ -843,8 +847,12 @@ function handlers.UNIT_SPELLCAST_START(_, guid, spellID, channel)
 	stun = nil
 	cast = { guid = guid, from = from, to = to, channel = channel, big = IsBig(id), id = id, p = 0 }
 end
-function handlers.UNIT_SPELLCAST_CHANNEL_START(unit, guid, spellID)
-	handlers.UNIT_SPELLCAST_START(unit, guid, spellID, true)
+-- Both events carry more after the spell id (a cast bar id), so only these two values are read.
+function handlers.UNIT_SPELLCAST_START(_, guid, spellID)
+	Begin(guid, spellID, false)
+end
+function handlers.UNIT_SPELLCAST_CHANNEL_START(_, guid, spellID)
+	Begin(guid, spellID, true)
 end
 function handlers.UNIT_SPELLCAST_DELAYED()
 	if cast and not cast.stopped then cast.from, cast.to = CastTimes(cast.channel, cast.id) end
